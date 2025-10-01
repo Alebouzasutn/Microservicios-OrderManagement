@@ -5,7 +5,7 @@ A microservices-based order management system designed for scalability and modul
 
 **Architecture**:
 
-Microservices architecture with communication via REST APIs.
+Microservices architecture with communication via Feign.
 
 Authentication and authorization handled through **Spring Security + JWT**.
 
