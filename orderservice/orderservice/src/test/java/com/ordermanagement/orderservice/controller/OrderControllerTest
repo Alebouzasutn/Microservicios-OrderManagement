@@ -1,0 +1,85 @@
+package com.ordermanagement.orderservice.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ordermanagement.orderservice.dto.OrderRequestDTO;
+import com.ordermanagement.orderservice.dto.OrderResponseDTO;
+import com.ordermanagement.orderservice.service.OrderService;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
+
+import java.time.LocalDateTime;
+import java.util.Collections;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(OrderController.class)  // carga solo el controller
+class OrderControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private OrderService orderService; // se mockea el servicio
+
+    @Autowired
+    private ObjectMapper objectMapper; // convierte objetos a JSON
+
+    @Test
+    @WithMockUser(roles = "USER") // simula un usuario con rol USER
+    void createOrder_success() throws Exception {
+        // Arrange
+        OrderResponseDTO mockResponse = new OrderResponseDTO();
+        mockResponse.setId(1L);
+        mockResponse.setUsername("alex");
+        mockResponse.setCreatedAt(LocalDateTime.now());
+        mockResponse.setItems(Collections.emptyList());
+
+        Mockito.when(orderService.createOrder(any(OrderRequestDTO.class)))
+               .thenReturn(mockResponse);
+
+        OrderRequestDTO request = new OrderRequestDTO();
+        request.setUsername("alex");
+        request.setItems(Collections.emptyList());
+
+        // Act + Assert
+        mockMvc.perform(post("/api/orders")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.username").value("alex"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN") // usuario con rol incorrecto
+    void createOrder_forbiddenForWrongRole() throws Exception {
+        OrderRequestDTO request = new OrderRequestDTO();
+        request.setUsername("alex");
+        request.setItems(Collections.emptyList());
+
+        mockMvc.perform(post("/api/orders")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void createOrder_unauthorizedWithoutUser() throws Exception {
+        OrderRequestDTO request = new OrderRequestDTO();
+        request.setUsername("alex");
+        request.setItems(Collections.emptyList());
+
+        mockMvc.perform(post("/api/orders")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
+    }
+}
